@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Jeu des Boules</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f4f4f4;
+        margin: 0;
+        padding: 20px;
+        text-align: center;
+    }
+
+    h1 {
+        margin-bottom: 10px;
+    }
+
+    #score {
+        font-size: 18px;
+        margin-bottom: 10px;
+        font-weight: bold;
+    }
+
+    #message {
+        min-height: 24px;
+        margin-bottom: 20px;
+        font-size: 16px;
+    }
+
+    .boxes {
+        display: flex;
+        justify-content: space-around;
+        margin-bottom: 30px;
+    }
+
+    .box {
+        width: 30%;
+        padding: 10px;
+        border-radius: 8px;
+        color: #fff;
+    }
+
+    .blue { background: #3b82f6; }
+    .red { background: #ef4444; }
+    .green { background: #22c55e; }
+
+    .grid {
+        background: rgba(255,255,255,0.2);
+        padding: 5px;
+        min-height: 40px;
+        margin-bottom: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        justify-content: center;
+    }
+
+    .grid span {
+        background: rgba(255,255,255,0.9);
+        color: #000;
+        padding: 4px 6px;
+        border-radius: 4px;
+        font-size: 14px;
+    }
+
+    .dropzone {
+        border: 2px dashed #fff;
+        padding: 20px;
+        min-height: 80px;
+    }
+
+    #balls {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 20px;
+    }
+
+    .ball {
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        background: #fff;
+        border: 2px solid #000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: grab;
+        user-select: none;
+        font-weight: bold;
+    }
+
+    #endScreen {
+        display: none;
+        margin-top: 20px;
+    }
+
+    button {
+        padding: 10px 20px;
+        font-size: 16px;
+        cursor: pointer;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>Ranger les boules</h1>
+<div id="score">Score : 0 / 15</div>
+<div id="message"></div>
+
+<div class="boxes">
+    <div class="box blue" data-box="blue">
+        <strong>Boîte Bleue</strong>
+        <div class="grid" id="grid-blue"></div>
+        <div class="dropzone"></div>
+    </div>
+
+    <div class="box red" data-box="red">
+        <strong>Boîte Rouge</strong>
+        <div class="grid" id="grid-red"></div>
+        <div class="dropzone"></div>
+    </div>
+
+    <div class="box green" data-box="green">
+        <strong>Boîte Verte</strong>
+        <div class="grid" id="grid-green"></div>
+        <div class="dropzone"></div>
+    </div>
+</div>
+
+<div id="balls"></div>
+
+<div id="endScreen">
+    <h2>Félicitations, vous avez terminé la partie</h2>
+    <button onclick="startGame()">Rejouer</button>
+</div>
+
+<script>
+let score = 0;
+let ballsData = [];
+let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playSound(success) {
+    const oscillator = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    oscillator.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    oscillator.frequency.value = success ? 880 : 200;
+    gain.gain.value = 0.1;
+
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + 0.3);
+}
+
+function playErrorSound() {
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    oscillator.type = "square";
+    oscillator.frequency.setValueAtTime(200, audioCtx.currentTime);
+    gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + 0.3);
+}
+
+
+function updateScore() {
+    document.getElementById("score").textContent = `Score : ${score} / 15`;
+}
+
+function showMessage(text) {
+    document.getElementById("message").textContent = text;
+}
+
+function startGame() {
+    score = 0;
+    ballsData = [];
+    document.getElementById("balls").innerHTML = "";
+    document.getElementById("grid-blue").innerHTML = "";
+    document.getElementById("grid-red").innerHTML = "";
+    document.getElementById("grid-green").innerHTML = "";
+    document.getElementById("endScreen").style.display = "none";
+    showMessage("");
+    updateScore();
+
+    // Création des boules
+    for (let i = 1; i <= 10; i++) {
+        ballsData.push({ label: i, type: "number" });
+    }
+    for (let i = 0; i < 5; i++) {
+        ballsData.push({ label: "?", type: "none" });
+    }
+
+    // Mélange aléatoire
+    ballsData.sort(() => Math.random() - 0.5);
+
+    ballsData.forEach((ball, index) => {
+        const div = document.createElement("div");
+        div.className = "ball";
+        div.textContent = ball.label;
+        div.draggable = true;
+        div.dataset.index = index;
+
+        div.addEventListener("dragstart", e => {
+            e.dataTransfer.setData("text/plain", index);
+        });
+
+        document.getElementById("balls").appendChild(div);
+    });
+}
+
+document.querySelectorAll(".dropzone").forEach(zone => {
+    zone.addEventListener("dragover", e => e.preventDefault());
+
+    zone.addEventListener("drop", e => {
+        e.preventDefault();
+        const index = e.dataTransfer.getData("text/plain");
+        const ball = ballsData[index];
+        if (!ball) return;
+
+        const box = zone.parentElement.dataset.box;
+        let correct = false;
+
+        if (ball.type === "number" && ball.label % 2 === 0 && box === "blue") correct = true;
+        if (ball.type === "number" && ball.label % 2 === 1 && box === "red") correct = true;
+        if (ball.type === "none" && box === "green") correct = true;
+
+        if (correct) {
+            playSound(true);
+            showMessage("Bravo, +1 point !");
+            score++;
+            updateScore();
+
+            const span = document.createElement("span");
+            span.textContent = ball.label;
+            document.getElementById(`grid-${box}`).appendChild(span);
+
+            document.querySelector(`.ball[data-index="${index}"]`).remove();
+            ballsData[index] = null;
+
+            if (score === 15) {
+                document.getElementById("endScreen").style.display = "block";
+            }
+        } else {
+            playErrorSound();
+            showMessage("Dommage, mauvais choix");
+        }
+    });
+});
+
+startGame();
+</script>
+
+</body>
+</html>
